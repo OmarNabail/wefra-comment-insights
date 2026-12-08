@@ -1,0 +1,49 @@
+"""Process one delivery folder: python main.py data/delivery_1"""
+
+import argparse
+import sys
+from pathlib import Path
+
+from pipeline.config import PROVIDERS, ConfigError, load_settings
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Load a delivery folder of CSV exports, clean it, classify the comments "
+        "and export the results.",
+    )
+    parser.add_argument("delivery", type=Path, help="delivery folder, e.g. data/delivery_1")
+    parser.add_argument(
+        "--provider",
+        choices=PROVIDERS,
+        help="override LLM_PROVIDER from .env for this run",
+    )
+    parser.add_argument(
+        "--reclassify",
+        action="store_true",
+        help="classify all comments again, not only new or changed ones",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+
+    try:
+        settings = load_settings(provider_override=args.provider)
+    except ConfigError as err:
+        print(f"Config error: {err}", file=sys.stderr)
+        return 2
+
+    if not args.delivery.is_dir():
+        print(f"Delivery folder not found: {args.delivery}", file=sys.stderr)
+        return 2
+
+    print(f"Delivery: {args.delivery}")
+    print(settings.describe())
+    # The pipeline stages (read, clean, load, enrich, classify, export) are added step by step.
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

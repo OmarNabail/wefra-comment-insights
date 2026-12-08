@@ -1,0 +1,88 @@
+"""All settings come from the environment (.env). The code has no hidden defaults.
+
+A missing or invalid setting stops the program with a message naming it,
+so a fresh clone fails loudly instead of running with a wrong value.
+"""
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+PROVIDERS = ("gemini", "mock")
+
+
+class ConfigError(Exception):
+    """A setting is missing or invalid."""
+
+
+def _get(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise ConfigError(f"Missing setting {name}. Copy .env.example to .env and fill it in.")
+    return value
+
+
+def _get_int(name: str) -> int:
+    raw = _get(name)
+    try:
+        value = int(raw)
+    except ValueError:
+        raise ConfigError(f"Setting {name} must be a whole number, got {raw!r}.") from None
+    if value <= 0:
+        raise ConfigError(f"Setting {name} must be greater than 0, got {value}.")
+    return value
+
+
+@dataclass(frozen=True)
+class Settings:
+    database_url: str
+    llm_provider: str
+    llm_batch_size: int
+    llm_rpm: int
+    output_dir: Path
+    gemini_api_key: str | None
+    gemini_model: str | None
+
+    def describe(self) -> str:
+        """Human-readable summary; never prints the API key itself."""
+        key = "set" if self.gemini_api_key else "not set"
+        db = self.database_url.split("@")[-1]  # hide user:password
+        return (
+            f"database: {db}\n"
+            f"llm: {self.llm_provider} (model: {self.gemini_model or '-'}, key: {key}, "
+            f"batch: {self.llm_batch_size}, rpm: {self.llm_rpm})\n"
+            f"output: {self.output_dir}"
+        )
+
+
+def load_settings(provider_override: str | None = None) -> Settings:
+    """Read .env from the project root, then validate every setting."""
+    load_dotenv(PROJECT_ROOT / ".env")
+
+    provider = (provider_override or _get("LLM_PROVIDER")).lower()
+    if provider not in PROVIDERS:
+        raise ConfigError(f"LLM_PROVIDER must be one of {PROVIDERS}, got {provider!r}.")
+
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip() or None
+    model = os.environ.get("GEMINI_MODEL", "").strip() or None
+    if provider == "gemini":
+        api_key = _get("GEMINI_API_KEY")
+        model = _get("GEMINI_MODEL")
+
+    output_dir = Path(_get("OUTPUT_DIR"))
+    if not output_dir.is_absolute():
+        output_dir = PROJECT_ROOT / output_dir
+
+    return Settings(
+        database_url=_get("DATABASE_URL"),
+        llm_provider=provider,
+        llm_batch_size=_get_int("LLM_BATCH_SIZE"),
+        llm_rpm=_get_int("LLM_RPM"),
+        output_dir=output_dir,
+        gemini_api_key=api_key,
+        gemini_model=model,
+    )
