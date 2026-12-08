@@ -1,0 +1,21 @@
+{
+  "encoding": "utf-8-sig",
+  "files": {
+    "products": {
+      "file": "products.csv",
+      "columns": ["product_id", "product_name", "category", "form", "active_ingredient", "launch_date"]
+    },
+    "campaigns": {
+      "file": "campaigns.csv",
+      "columns": ["campaign_id", "product_id", "campaign_name", "start_date", "end_date", "budget_eur", "target_age"]
+    },
+    "posts": {
+      "file": "posts.csv",
+      "columns": ["post_id", "campaign_id", "platform", "published_at", "impressions", "likes"]
+    },
+    "comments": {
+      "file": "comments.csv",
+      "columns": ["comment_id", "post_id", "author_handle", "created_at", "edited_at", "comment_text", "likes"]
+    }
+  }
+}

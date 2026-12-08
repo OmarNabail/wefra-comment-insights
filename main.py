@@ -8,6 +8,7 @@ from sqlalchemy.exc import OperationalError
 
 from pipeline.config import PROVIDERS, ConfigError, load_settings
 from pipeline.db import get_engine, init_db
+from pipeline.ingest import DeliveryError, read_delivery
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -38,12 +39,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Config error: {err}", file=sys.stderr)
         return 2
 
-    if not args.delivery.is_dir():
-        print(f"Delivery folder not found: {args.delivery}", file=sys.stderr)
+    try:
+        raw = read_delivery(args.delivery)
+    except DeliveryError as err:
+        print(f"Delivery error: {err}", file=sys.stderr)
         return 2
 
-    print(f"Delivery: {args.delivery}")
+    print(f"Delivery: {raw.name}")
     print(settings.describe())
+    for table, df in raw.tables.items():
+        print(f"  read {table}: {len(df)} rows")
+    for warning in raw.warnings:
+        print(f"  warning: {warning}")
 
     engine = get_engine(settings.database_url)
     try:
