@@ -1,0 +1,4 @@
+{
+  "topics": ["effect", "side_effect", "price_availability", "usage_question", "other", "spam"],
+  "sentiments": ["positive", "neutral", "negative"]
+}

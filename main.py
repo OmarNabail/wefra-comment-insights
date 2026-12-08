@@ -4,7 +4,10 @@ import argparse
 import sys
 from pathlib import Path
 
+from sqlalchemy.exc import OperationalError
+
 from pipeline.config import PROVIDERS, ConfigError, load_settings
+from pipeline.db import get_engine, init_db
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -41,6 +44,19 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"Delivery: {args.delivery}")
     print(settings.describe())
+
+    engine = get_engine(settings.database_url)
+    try:
+        init_db(engine)
+    except OperationalError as err:
+        print(
+            "Cannot reach the database. Is Docker running? "
+            "(scripts/start-docker.ps1)\n"
+            f"{err.orig}",
+            file=sys.stderr,
+        )
+        return 1
+    print("Database ready.")
     # The pipeline stages (read, clean, load, enrich, classify, export) are added step by step.
     return 0
 
