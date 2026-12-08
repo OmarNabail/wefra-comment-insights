@@ -1,0 +1,8 @@
+SQLAlchemy==2.0.59
+psycopg[binary]==3.3.10
+pandas==2.3.3
+requests==2.34.2
+python-dotenv==1.2.4
+google-genai==2.33.0
+streamlit==1.65.0
+pytest==9.2.0
