@@ -155,16 +155,38 @@ def normalize_ingredient(raw: str) -> str | None:
 # --- Comment text ------------------------------------------------------------
 
 
-def fix_mojibake(text: str) -> str:
-    """Repair UTF-8 text that was wrongly decoded as Latin-1 ('fÃ¼r' -> 'für').
+def _mojibake_bytes(text: str) -> bytes | None:
+    """Turn wrongly decoded text back into the bytes it came from.
 
-    Correct text never changes: a real 'ü' or emoji cannot survive the
-    Latin-1 round trip, so the repair is only applied when it fully succeeds."""
-    try:
-        repaired = text.encode("latin-1").decode("utf-8")
-    except (UnicodeEncodeError, UnicodeDecodeError):
+    Covers both common mistakes: UTF-8 read as Latin-1 ('fÃ¼r', '12,99â¬')
+    and UTF-8 read as Windows-1252 ('Itâ€™s', '12,99â‚¬'). Windows-1252 is tried
+    first per character; characters it cannot encode fall back to Latin-1.
+    None if a character fits neither (e.g. a real emoji): then the text is not
+    mojibake."""
+    out = bytearray()
+    for char in text:
+        try:
+            out += char.encode("cp1252")
+        except UnicodeEncodeError:
+            if ord(char) > 0xFF:
+                return None
+            out.append(ord(char))
+    return bytes(out)
+
+
+def fix_mojibake(text: str) -> str:
+    """Repair UTF-8 text that was wrongly decoded as Latin-1 or Windows-1252.
+
+    Correct text never changes: a real 'ü', '€', '’' or emoji cannot survive
+    the round trip back to valid UTF-8, so the repair is only applied when it
+    fully succeeds."""
+    raw = _mojibake_bytes(text)
+    if raw is None:
         return text
-    return repaired
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return text
 
 
 def unescape_html(text: str) -> str:

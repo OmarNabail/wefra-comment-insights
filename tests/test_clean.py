@@ -154,7 +154,16 @@ def test_fix_mojibake_repairs_double_encoding():
     assert fix_mojibake("geeignet? ð\x9f\x99\x8f") == "geeignet? 🙏"
 
 
-@pytest.mark.parametrize("good", ["für", "ganz normal", "Super 👍", "Ärger über Größe", "Preis 9.95€"])
+def test_fix_mojibake_repairs_windows_1252_variant():
+    assert fix_mojibake("Itâ€™s great") == "It’s great"
+    assert fix_mojibake("12,99â‚¬") == "12,99€"
+    assert fix_mojibake("fÃ¼r Ã„rger") == "für Ärger"
+
+
+@pytest.mark.parametrize(
+    "good",
+    ["für", "ganz normal", "Super 👍", "Ärger über Größe", "Preis 9.95€", "It’s fine", "Trademark™ – ok", "naïve café"],
+)
 def test_fix_mojibake_never_changes_correct_text(good):
     assert fix_mojibake(good) == good
 
