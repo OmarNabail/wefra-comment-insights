@@ -6,15 +6,12 @@ The expected files and columns are described in config/delivery_format.json.
 """
 
 import hashlib
-import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
 
-from pipeline.config import PROJECT_ROOT
-
-FORMAT_FILE = PROJECT_ROOT / "config" / "delivery_format.json"
+from pipeline.config import load_json_config
 
 
 class DeliveryError(Exception):
@@ -31,7 +28,7 @@ class RawDelivery:
 
 
 def load_format() -> dict:
-    return json.loads(FORMAT_FILE.read_text(encoding="utf-8"))
+    return load_json_config("delivery_format.json")
 
 
 def _checksum(paths: list[Path]) -> str:

@@ -99,7 +99,6 @@ comments = Table(
     Column("text_raw", Text),  # exactly as delivered
     Column("text_clean", Text),  # NULL for empty/placeholder text
     Column("text_hash", String, nullable=False),  # fingerprint of text_clean
-    Column("is_truncated", Boolean, nullable=False, server_default="false"),
     Column("likes", Integer),
     Column("first_delivery_id", Integer, ForeignKey("deliveries.delivery_id"), nullable=False),
     Column("last_delivery_id", Integer, ForeignKey("deliveries.delivery_id"), nullable=False),

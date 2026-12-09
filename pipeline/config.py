@@ -4,6 +4,7 @@ A missing or invalid setting stops the program with a message naming it,
 so a fresh clone fails loudly instead of running with a wrong value.
 """
 
+import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,6 +12,12 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+CONFIG_DIR = PROJECT_ROOT / "config"
+
+
+def load_json_config(filename: str) -> dict:
+    """Read a data file from config/ (lists and rules that are not secrets)."""
+    return json.loads((CONFIG_DIR / filename).read_text(encoding="utf-8"))
 
 PROVIDERS = ("gemini", "mock")
 
