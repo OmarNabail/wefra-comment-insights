@@ -46,12 +46,30 @@ class _Cleaner:
     # Each method returns the clean value, or None if the raw value could not be
     # understood (that is logged, never silently dropped).
 
-    def id(self, column: str, raw: str, kind: str) -> str | None:
+    def own_id(self, column: str, raw: str, kind: str) -> str | None:
+        """The row's own ID: the only required value. None means: skip the row."""
         try:
             value = clean.normalize_id(raw, kind)
         except CleaningError as err:
-            self.log(column, "invalid_id", raw, f"row skipped: {err}")
+            self.log(column, "invalid_id", raw, f"row skipped (a record cannot be stored without its ID): {err}")
             return None
+        if value != raw:
+            self.log(column, "id_format", raw, f"normalised to {value}")
+        return value
+
+    def ref(self, column: str, raw: str, kind: str) -> str | None:
+        """A link to a parent record. Never drops the row: an unreadable
+        reference is kept as written, and the link is made at load time only
+        if the parent exists."""
+        if not raw.strip():
+            self.log(column, "missing_reference", raw, "no reference: row kept, not linked")
+            return None
+        try:
+            value = clean.normalize_id(raw, kind)
+        except CleaningError as err:
+            value = raw.strip()
+            self.log(column, "invalid_reference", raw, f"row kept, reference stored as written and not linked: {err}")
+            return value
         if value != raw:
             self.log(column, "id_format", raw, f"normalised to {value}")
         return value
@@ -89,11 +107,18 @@ class _Cleaner:
         return value
 
     def platform(self, column: str, raw: str) -> str | None:
+        if not raw.strip():
+            self.log(column, "missing_value", raw, "stored as NULL (unknown)")
+            return None
         try:
             value = clean.normalize_platform(raw)
-        except CleaningError as err:
-            self.log(column, "unknown_platform", raw, f"stored as NULL: {err}")
-            return None
+        except CleaningError:
+            value = raw.strip().lower()
+            self.log(
+                column, "unknown_platform", raw,
+                f"kept as {value!r}; if it is another spelling of a known platform, add it to config/cleaning.json",
+            )
+            return value
         if raw.strip().lower() != value:  # case-only differences are not an issue
             self.log(column, "platform_alias", raw, f"normalised to {value}")
         return value
@@ -126,7 +151,7 @@ def _clean_products(rows, issues):
     out = []
     for r in rows:
         c.record_id = r["product_id"]
-        pid = c.id("product_id", r["product_id"], "product_id")
+        pid = c.own_id("product_id", r["product_id"], "product_id")
         if pid is None:
             continue
         c.record_id = pid
@@ -149,18 +174,15 @@ def _clean_campaigns(rows, issues):
     out = []
     for r in rows:
         c.record_id = r["campaign_id"]
-        cid = c.id("campaign_id", r["campaign_id"], "campaign_id")
+        cid = c.own_id("campaign_id", r["campaign_id"], "campaign_id")
         if cid is None:
             continue
         c.record_id = cid
-        pid = c.id("product_id", r["product_id"], "product_id")
-        if pid is None:
-            continue
         age_min, age_max = c.age_range("target_age", r["target_age"])
         out.append(
             dict(
                 campaign_id=cid,
-                product_id=pid,
+                product_ref=c.ref("product_id", r["product_id"], "product_id"),
                 name=c.plain("campaign_name", r["campaign_name"]),
                 start_date=c.date("start_date", r["start_date"]),
                 end_date=c.date("end_date", r["end_date"]),
@@ -177,17 +199,14 @@ def _clean_posts(rows, issues):
     out = []
     for r in rows:
         c.record_id = r["post_id"]
-        pid = c.id("post_id", r["post_id"], "post_id")
+        pid = c.own_id("post_id", r["post_id"], "post_id")
         if pid is None:
             continue
         c.record_id = pid
-        cid = c.id("campaign_id", r["campaign_id"], "campaign_id")
-        if cid is None:
-            continue
         out.append(
             dict(
                 post_id=pid,
-                campaign_id=cid,
+                campaign_ref=c.ref("campaign_id", r["campaign_id"], "campaign_id"),
                 platform=c.platform("platform", r["platform"]),
                 published_at=c.timestamp("published_at", r["published_at"]),
                 impressions=c.integer("impressions", r["impressions"]),
@@ -202,20 +221,17 @@ def _clean_comments(rows, issues):
     out = []
     for r in rows:
         c.record_id = r["comment_id"]
-        cid = c.id("comment_id", r["comment_id"], "comment_id")
+        cid = c.own_id("comment_id", r["comment_id"], "comment_id")
         if cid is None:
             continue
         c.record_id = cid
-        post_ref = c.id("post_id", r["post_id"], "post_id")
-        if post_ref is None:
-            continue
         text = clean.clean_text(r["comment_text"])
         for fix in text.fixes:
             c.log("comment_text", fix, r["comment_text"], _TEXT_ACTIONS[fix])
         out.append(
             dict(
                 comment_id=cid,
-                post_ref=post_ref,
+                post_ref=c.ref("post_id", r["post_id"], "post_id"),
                 author_handle=c.plain("author_handle", r["author_handle"]),
                 created_at=c.timestamp("created_at", r["created_at"]),
                 edited_at=c.timestamp("edited_at", r["edited_at"]),

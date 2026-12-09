@@ -62,7 +62,7 @@ def test_conflicting_comment_keeps_the_older_version_as_history(d2):
 
 def test_known_fixes_in_delivery_1(d1):
     campaigns = {r["campaign_id"]: r for r in d1.tables["campaigns"]}
-    assert campaigns["C07"]["product_id"] == "P01"
+    assert campaigns["C07"]["product_ref"] == "P01"
     assert campaigns["C04"]["budget_eur"] == 25000
     assert str(campaigns["C02"]["start_date"]) == "2025-12-01"
     posts = {r["post_id"]: r for r in d1.tables["posts"]}

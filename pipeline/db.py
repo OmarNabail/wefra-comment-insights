@@ -1,9 +1,13 @@
 """Database schema (SQLAlchemy Core) and engine.
 
 Relationships: comment -> post -> campaign -> product.
-Orphan comments (their post does not exist) are kept: post_ref always holds the
-raw reference from the file, post_id is a real foreign key that stays NULL until
-the post shows up in a later delivery.
+
+Rule shared with the cleaner (tests/test_schema_contract.py checks it):
+- a record's own ID is the only required value;
+- a link to a parent is never a reason to drop a row: *_ref holds what the file
+  said, the *_id foreign key stays NULL until that parent exists (e.g. orphan
+  comments whose post is missing are kept and re-linked later);
+- every other value may be NULL (unknown), and each NULL is logged as a data issue.
 """
 
 from sqlalchemy import (
@@ -55,7 +59,7 @@ products = Table(
     "products",
     metadata,
     Column("product_id", String, primary_key=True),
-    Column("name", String, nullable=False),
+    Column("name", String),
     Column("category", String),
     Column("form", String),
     Column("active_ingredient_raw", String),  # e.g. "Diphenhydramine HCl 50 mg"
@@ -67,8 +71,9 @@ campaigns = Table(
     "campaigns",
     metadata,
     Column("campaign_id", String, primary_key=True),
-    Column("product_id", String, ForeignKey("products.product_id"), nullable=False),
-    Column("name", String, nullable=False),
+    Column("product_ref", String),  # product id as written in the file (normalised)
+    Column("product_id", String, ForeignKey("products.product_id")),  # NULL = product unknown
+    Column("name", String),
     Column("start_date", Date),
     Column("end_date", Date),
     Column("budget_eur", Integer),
@@ -80,8 +85,9 @@ posts = Table(
     "posts",
     metadata,
     Column("post_id", String, primary_key=True),
-    Column("campaign_id", String, ForeignKey("campaigns.campaign_id"), nullable=False),
-    Column("platform", String, nullable=False),
+    Column("campaign_ref", String),  # campaign id as written in the file (normalised)
+    Column("campaign_id", String, ForeignKey("campaigns.campaign_id")),  # NULL = campaign unknown
+    Column("platform", String),
     Column("published_at", DateTime(timezone=True)),
     Column("impressions", Integer),  # NULL when missing in the export
     Column("likes", Integer),
@@ -91,7 +97,7 @@ comments = Table(
     "comments",
     metadata,
     Column("comment_id", String, primary_key=True),
-    Column("post_ref", String, nullable=False),  # raw post id from the file
+    Column("post_ref", String),  # post id as written in the file (normalised)
     Column("post_id", String, ForeignKey("posts.post_id")),  # NULL = orphan
     Column("author_handle", String),
     Column("created_at", DateTime(timezone=True)),
