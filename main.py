@@ -7,11 +7,16 @@ from pathlib import Path
 
 from sqlalchemy.exc import OperationalError
 
-from pipeline.clean_delivery import clean_delivery
 from pipeline.config import PROVIDERS, ConfigError, load_settings
-from pipeline.db import get_engine, init_db
-from pipeline.ingest import DeliveryError, read_delivery
-from pipeline.issue_report import write_issues_csv
+
+try:  # these modules read config/*.json when imported
+    from pipeline.clean_delivery import clean_delivery
+    from pipeline.db import get_engine, init_db
+    from pipeline.ingest import DeliveryError, read_delivery
+    from pipeline.issue_report import write_issues_csv
+except ConfigError as err:
+    print(f"Config error: {err}", file=sys.stderr)
+    sys.exit(2)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

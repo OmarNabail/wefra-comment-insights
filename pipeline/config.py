@@ -15,15 +15,25 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_DIR = PROJECT_ROOT / "config"
 
 
+class ConfigError(Exception):
+    """A setting or config file is missing or invalid."""
+
+
 def load_json_config(filename: str) -> dict:
     """Read a data file from config/ (lists and rules that are not secrets)."""
-    return json.loads((CONFIG_DIR / filename).read_text(encoding="utf-8"))
+    path = CONFIG_DIR / filename
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ConfigError(f"Config file config/{filename} is missing.") from None
+    except json.JSONDecodeError as err:
+        raise ConfigError(f"Config file config/{filename} is not valid JSON: {err}") from None
+    if not isinstance(data, dict):
+        raise ConfigError(f"Config file config/{filename} must contain a JSON object.")
+    return data
+
 
 PROVIDERS = ("gemini", "mock")
-
-
-class ConfigError(Exception):
-    """A setting is missing or invalid."""
 
 
 def _get(name: str) -> str:
