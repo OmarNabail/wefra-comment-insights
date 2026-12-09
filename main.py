@@ -14,6 +14,7 @@ try:  # these modules read config/*.json when imported
     from pipeline.db import get_engine, init_db
     from pipeline.ingest import DeliveryError, read_delivery
     from pipeline.issue_report import write_issues_csv
+    from pipeline.load import load_delivery
 except ConfigError as err:
     print(f"Config error: {err}", file=sys.stderr)
     sys.exit(2)
@@ -62,14 +63,11 @@ def main(argv: list[str] | None = None) -> int:
 
     cleaned = clean_delivery(raw)
     print(f"Cleaned: {', '.join(f'{t} {len(r)}' for t, r in cleaned.tables.items())}")
-    print(f"Data issues found and handled: {len(cleaned.issues)}")
-    for (table, issue_type), n in sorted(Counter((i.table_name, i.issue_type) for i in cleaned.issues).items()):
-        print(f"  {table:10} {issue_type:22} {n}")
-    print(f"Issue log written to {write_issues_csv(cleaned, settings.output_dir)}")
 
     engine = get_engine(settings.database_url)
     try:
         init_db(engine)
+        result = load_delivery(engine, raw, cleaned)
     except OperationalError as err:
         print(
             "Cannot reach the database. Is Docker running? "
@@ -78,8 +76,17 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 1
-    print("Database ready.")
-    # The pipeline stages (read, clean, load, enrich, classify, export) are added step by step.
+
+    print(f"Loaded into the database{' (re-run of this delivery)' if result.rerun else ''}:")
+    print(f"  comments: {result.new} new, {result.changed} changed, {result.unchanged} unchanged, "
+          f"{result.older_ignored} older versions ignored")
+    print(f"  orphans in this delivery: {result.orphans}, re-linked earlier records: {result.relinked}")
+    print(f"Data issues found and handled: {len(result.issues)}")
+    for (table, issue_type), n in sorted(Counter((i.table_name, i.issue_type) for i in result.issues).items()):
+        print(f"  {table:10} {issue_type:24} {n}")
+    print(f"Issue log: {write_issues_csv(raw.name, result.issues, settings.output_dir)} "
+          "(also in the data_issues table)")
+    # Still to come: openFDA enrichment, LLM classification, CSV export.
     return 0
 
 

@@ -24,6 +24,7 @@ from sqlalchemy import (
     String,
     Table,
     Text,
+    UniqueConstraint,
     create_engine,
     func,
 )
@@ -121,6 +122,8 @@ comment_revisions = Table(
     Column("edited_at", DateTime(timezone=True)),
     Column("delivery_id", Integer, ForeignKey("deliveries.delivery_id"), nullable=False),
     Column("replaced_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    # Each version of a comment is stored once, so re-running a delivery adds nothing.
+    UniqueConstraint("comment_id", "text_hash", name="uq_revision_version"),
 )
 
 classifications = Table(
