@@ -11,6 +11,7 @@ from pipeline.clean_delivery import clean_delivery
 from pipeline.config import PROVIDERS, ConfigError, load_settings
 from pipeline.db import get_engine, init_db
 from pipeline.ingest import DeliveryError, read_delivery
+from pipeline.issue_report import write_issues_csv
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -59,6 +60,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Data issues found and handled: {len(cleaned.issues)}")
     for (table, issue_type), n in sorted(Counter((i.table_name, i.issue_type) for i in cleaned.issues).items()):
         print(f"  {table:10} {issue_type:22} {n}")
+    print(f"Issue log written to {write_issues_csv(cleaned, settings.output_dir)}")
 
     engine = get_engine(settings.database_url)
     try:
