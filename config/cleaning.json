@@ -1,0 +1,39 @@
+{
+  "_timestamps": "Naive timestamps are local time (Europe/Berlin) and stored as UTC. Day/month order was verified in the data: slash dates are month/day (2nd part > 12 in 89 rows), dotted dates are day/month (1st part > 12 in 90 rows).",
+  "local_timezone": "Europe/Berlin",
+  "local_timestamp_formats": [
+    "%Y-%m-%d %H:%M:%S",
+    "%Y-%m-%d %H:%M",
+    "%d.%m.%Y %H:%M",
+    "%m/%d/%Y %I:%M %p"
+  ],
+  "utc_timestamp_formats": ["%Y-%m-%dT%H:%M:%SZ"],
+  "epoch_seconds_digits": 10,
+  "date_formats": ["%Y-%m-%d", "%d.%m.%Y"],
+
+  "_numbers": "German exports write 25000 as 25.000.",
+  "thousands_separator": ".",
+
+  "_ids": "IDs are padded to a fixed width, e.g. P1 -> P01.",
+  "id_formats": {
+    "product_id": {"prefix": "P", "digits": 2},
+    "campaign_id": {"prefix": "C", "digits": 2},
+    "post_id": {"prefix": "PO", "digits": 4},
+    "comment_id": {"prefix": "CM", "digits": 6}
+  },
+
+  "_platforms": "Canonical name -> spellings seen in the exports (compared lower-case).",
+  "platforms": {
+    "instagram": ["instagram", "insta", "ig"],
+    "facebook": ["facebook", "fb"],
+    "tiktok": ["tiktok"],
+    "youtube": ["youtube", "yt"]
+  },
+
+  "_text": "Placeholders mean 'no text' (compared case-insensitively after trimming).",
+  "empty_text_placeholders": ["", "null", "n/a"],
+
+  "_ingredients": "Normalised for openFDA: dose and salt words removed, e.g. 'Diphenhydramine HCl 50 mg' -> 'diphenhydramine'.",
+  "ingredient_dose_units": ["mg", "g", "ml", "%"],
+  "ingredient_strip_words": ["hcl"]
+}

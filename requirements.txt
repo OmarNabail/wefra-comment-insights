@@ -6,3 +6,4 @@ python-dotenv==1.2.4
 google-genai==2.33.0
 streamlit==1.65.0
 pytest==9.2.0
+tzdata==2026.6
