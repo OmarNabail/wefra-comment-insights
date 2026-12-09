@@ -25,8 +25,11 @@ class Issue:
 @dataclass
 class CleanDelivery:
     name: str
-    tables: dict[str, list[dict]]
+    tables: dict[str, list[dict]]  # the current version of every record
     issues: list[Issue] = field(default_factory=list)
+    # Older versions of records delivered twice with different content.
+    # Never thrown away: comments go to the comment_revisions history.
+    superseded: dict[str, list[dict]] = field(default_factory=dict)
 
 
 class _Cleaner:
@@ -225,10 +228,12 @@ def _clean_comments(rows, issues):
     return out
 
 
-def _deduplicate(table: str, key: str, rows: list[dict], issues: list[Issue]) -> list[dict]:
-    """Drop exact duplicates; for the same ID with different content keep the
-    most recently edited version (later in the file wins a tie)."""
+def _deduplicate(table: str, key: str, rows: list[dict], issues: list[Issue]) -> tuple[list[dict], list[dict]]:
+    """Drop exact duplicates. For the same ID with different content, the most
+    recently edited version becomes the current one (later in the file wins a
+    tie) and the other is returned as superseded, so it can be kept as history."""
     kept: dict[str, dict] = {}
+    superseded: list[dict] = []
     for row in rows:
         rid = row[key]
         if rid not in kept:
@@ -243,15 +248,16 @@ def _deduplicate(table: str, key: str, rows: list[dict], issues: list[Issue]) ->
         newer = new_edit is not None and (old_edit is None or new_edit >= old_edit)
         winner, loser = (row, old) if newer or (old_edit == new_edit) else (old, row)
         kept[rid] = winner
+        superseded.append(loser)
         issues.append(
             Issue(
                 table, rid, None, "conflicting_duplicate",
                 loser.get("text_raw"),
-                f"same ID twice with different content: kept the version edited at "
-                f"{winner.get('edited_at')}, dropped the other",
+                f"same ID twice with different content: the version edited at "
+                f"{winner.get('edited_at')} is current, the other is kept as history",
             )
         )
-    return list(kept.values())
+    return list(kept.values()), superseded
 
 
 _TABLES = {
@@ -266,11 +272,14 @@ _TABLES = {
 def clean_delivery(raw: RawDelivery) -> CleanDelivery:
     issues: list[Issue] = []
     tables: dict[str, list[dict]] = {}
+    superseded: dict[str, list[dict]] = {}
     for table, (cleaner, key) in _TABLES.items():
         if table not in raw.tables:
             continue
         rows = cleaner(raw.tables[table].to_dict("records"), issues)
-        tables[table] = _deduplicate(table, key, rows, issues)
+        tables[table], older = _deduplicate(table, key, rows, issues)
+        if older:
+            superseded[table] = older
     # A row delivered twice logs the same fix twice: keep each issue once.
     unique = list({(i.table_name, i.record_id, i.column_name, i.issue_type, i.raw_value): i for i in issues}.values())
-    return CleanDelivery(name=raw.name, tables=tables, issues=unique)
+    return CleanDelivery(name=raw.name, tables=tables, issues=unique, superseded=superseded)

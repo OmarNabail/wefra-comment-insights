@@ -53,6 +53,13 @@ def test_conflicting_comment_keeps_the_edited_version(d2):
     assert issue.record_id == "CM000276"
 
 
+def test_conflicting_comment_keeps_the_older_version_as_history(d2):
+    (older,) = d2.superseded["comments"]
+    assert older["comment_id"] == "CM000276"
+    assert older["text_clean"].endswith("my mouth is like a desert every morning now")
+    assert older["edited_at"] is None
+
+
 def test_known_fixes_in_delivery_1(d1):
     campaigns = {r["campaign_id"]: r for r in d1.tables["campaigns"]}
     assert campaigns["C07"]["product_id"] == "P01"
@@ -120,6 +127,14 @@ def test_newer_edit_wins_regardless_of_order():
     new = dict(comment_id="CM000001", comment_text="new", edited_at="2026-01-03 10:00:00")
     assert _text_of(_delivery([old, new])) == "new"
     assert _text_of(_delivery([new, old])) == "new"
+    for order in ([old, new], [new, old]):
+        (history,) = clean_delivery(_delivery(order)).superseded["comments"]
+        assert history["text_clean"] == "old"
+
+
+def test_exact_duplicates_are_not_history():
+    a = dict(comment_id="CM000001")
+    assert clean_delivery(_delivery([a, a])).superseded == {}
 
 
 def test_edited_version_beats_unedited():
