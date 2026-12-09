@@ -2,10 +2,12 @@
 
 import argparse
 import sys
+from collections import Counter
 from pathlib import Path
 
 from sqlalchemy.exc import OperationalError
 
+from pipeline.clean_delivery import clean_delivery
 from pipeline.config import PROVIDERS, ConfigError, load_settings
 from pipeline.db import get_engine, init_db
 from pipeline.ingest import DeliveryError, read_delivery
@@ -51,6 +53,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  read {table}: {len(df)} rows")
     for warning in raw.warnings:
         print(f"  warning: {warning}")
+
+    cleaned = clean_delivery(raw)
+    print(f"Cleaned: {', '.join(f'{t} {len(r)}' for t, r in cleaned.tables.items())}")
+    print(f"Data issues found and handled: {len(cleaned.issues)}")
+    for (table, issue_type), n in sorted(Counter((i.table_name, i.issue_type) for i in cleaned.issues).items()):
+        print(f"  {table:10} {issue_type:22} {n}")
 
     engine = get_engine(settings.database_url)
     try:

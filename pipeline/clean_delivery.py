@@ -1,0 +1,276 @@
+"""Clean a whole delivery: every row goes through the small cleaners in clean.py,
+duplicates are resolved, and every change is written down as an Issue.
+
+The result is ready to load: one list of row dicts per table (keys = database
+columns) plus the issue log. Nothing here touches the database.
+"""
+
+from dataclasses import dataclass, field
+
+from pipeline import clean
+from pipeline.clean import CleaningError
+from pipeline.ingest import RawDelivery
+
+
+@dataclass
+class Issue:
+    table_name: str
+    record_id: str | None
+    column_name: str | None
+    issue_type: str
+    raw_value: str | None
+    action: str
+
+
+@dataclass
+class CleanDelivery:
+    name: str
+    tables: dict[str, list[dict]]
+    issues: list[Issue] = field(default_factory=list)
+
+
+class _Cleaner:
+    """Cleans one table's rows and records every change it makes."""
+
+    def __init__(self, table: str, issues: list[Issue]):
+        self.table = table
+        self.issues = issues
+        self.record_id: str | None = None
+
+    def log(self, column, issue_type, raw, action):
+        self.issues.append(Issue(self.table, self.record_id, column, issue_type, raw, action))
+
+    # Each method returns the clean value, or None if the raw value could not be
+    # understood (that is logged, never silently dropped).
+
+    def id(self, column: str, raw: str, kind: str) -> str | None:
+        try:
+            value = clean.normalize_id(raw, kind)
+        except CleaningError as err:
+            self.log(column, "invalid_id", raw, f"row skipped: {err}")
+            return None
+        if value != raw:
+            self.log(column, "id_format", raw, f"normalised to {value}")
+        return value
+
+    def timestamp(self, column: str, raw: str):
+        try:
+            value, fmt = clean.parse_timestamp_with_format(raw)
+        except CleaningError as err:
+            self.log(column, "invalid_timestamp", raw, f"stored as NULL: {err}")
+            return None
+        if fmt and fmt not in clean.rules()["standard_timestamp_formats"]:
+            self.log(column, "timestamp_format", raw, f"read as {fmt}, stored as {value.isoformat()}")
+        return value
+
+    def date(self, column: str, raw: str):
+        try:
+            value, fmt = clean.parse_date_with_format(raw)
+        except CleaningError as err:
+            self.log(column, "invalid_date", raw, f"stored as NULL: {err}")
+            return None
+        if fmt and fmt not in clean.rules()["standard_date_formats"]:
+            self.log(column, "date_format", raw, f"read as {fmt}, stored as {value.isoformat()}")
+        return value
+
+    def integer(self, column: str, raw: str, missing_ok: bool = False):
+        try:
+            value = clean.parse_int(raw)
+        except CleaningError as err:
+            self.log(column, "invalid_number", raw, f"stored as NULL: {err}")
+            return None
+        if value is None and not missing_ok:
+            self.log(column, "missing_value", raw, "stored as NULL (unknown), not 0")
+        elif value is not None and str(value) != raw.strip():
+            self.log(column, "number_format", raw, f"German thousands separator: stored as {value}")
+        return value
+
+    def platform(self, column: str, raw: str) -> str | None:
+        try:
+            value = clean.normalize_platform(raw)
+        except CleaningError as err:
+            self.log(column, "unknown_platform", raw, f"stored as NULL: {err}")
+            return None
+        if raw.strip().lower() != value:  # case-only differences are not an issue
+            self.log(column, "platform_alias", raw, f"normalised to {value}")
+        return value
+
+    def plain(self, column: str, raw: str) -> str | None:
+        value = raw.strip()
+        if value != raw:
+            self.log(column, "whitespace", raw, "trimmed")
+        return value or None
+
+    def age_range(self, column: str, raw: str):
+        try:
+            return clean.parse_age_range(raw)
+        except CleaningError as err:
+            self.log(column, "invalid_age_range", raw, f"stored as NULL: {err}")
+            return None, None
+
+
+_TEXT_ACTIONS = {
+    "mojibake": "repaired broken encoding (UTF-8 read as Latin-1)",
+    "html_entities": "decoded HTML entities",
+    "whitespace": "trimmed whitespace and line breaks",
+    "placeholder": "placeholder means no text: stored as NULL, not sent to the LLM",
+    "empty": "empty text: stored as NULL, not sent to the LLM",
+}
+
+
+def _clean_products(rows, issues):
+    c = _Cleaner("products", issues)
+    out = []
+    for r in rows:
+        c.record_id = r["product_id"]
+        pid = c.id("product_id", r["product_id"], "product_id")
+        if pid is None:
+            continue
+        c.record_id = pid
+        out.append(
+            dict(
+                product_id=pid,
+                name=c.plain("product_name", r["product_name"]),
+                category=c.plain("category", r["category"]),
+                form=c.plain("form", r["form"]),
+                active_ingredient_raw=c.plain("active_ingredient", r["active_ingredient"]),
+                ingredient=clean.normalize_ingredient(r["active_ingredient"]),
+                launch_date=c.date("launch_date", r["launch_date"]),
+            )
+        )
+    return out
+
+
+def _clean_campaigns(rows, issues):
+    c = _Cleaner("campaigns", issues)
+    out = []
+    for r in rows:
+        c.record_id = r["campaign_id"]
+        cid = c.id("campaign_id", r["campaign_id"], "campaign_id")
+        if cid is None:
+            continue
+        c.record_id = cid
+        pid = c.id("product_id", r["product_id"], "product_id")
+        if pid is None:
+            continue
+        age_min, age_max = c.age_range("target_age", r["target_age"])
+        out.append(
+            dict(
+                campaign_id=cid,
+                product_id=pid,
+                name=c.plain("campaign_name", r["campaign_name"]),
+                start_date=c.date("start_date", r["start_date"]),
+                end_date=c.date("end_date", r["end_date"]),
+                budget_eur=c.integer("budget_eur", r["budget_eur"]),
+                target_age_min=age_min,
+                target_age_max=age_max,
+            )
+        )
+    return out
+
+
+def _clean_posts(rows, issues):
+    c = _Cleaner("posts", issues)
+    out = []
+    for r in rows:
+        c.record_id = r["post_id"]
+        pid = c.id("post_id", r["post_id"], "post_id")
+        if pid is None:
+            continue
+        c.record_id = pid
+        cid = c.id("campaign_id", r["campaign_id"], "campaign_id")
+        if cid is None:
+            continue
+        out.append(
+            dict(
+                post_id=pid,
+                campaign_id=cid,
+                platform=c.platform("platform", r["platform"]),
+                published_at=c.timestamp("published_at", r["published_at"]),
+                impressions=c.integer("impressions", r["impressions"]),
+                likes=c.integer("likes", r["likes"]),
+            )
+        )
+    return out
+
+
+def _clean_comments(rows, issues):
+    c = _Cleaner("comments", issues)
+    out = []
+    for r in rows:
+        c.record_id = r["comment_id"]
+        cid = c.id("comment_id", r["comment_id"], "comment_id")
+        if cid is None:
+            continue
+        c.record_id = cid
+        post_ref = c.id("post_id", r["post_id"], "post_id")
+        if post_ref is None:
+            continue
+        text = clean.clean_text(r["comment_text"])
+        for fix in text.fixes:
+            c.log("comment_text", fix, r["comment_text"], _TEXT_ACTIONS[fix])
+        out.append(
+            dict(
+                comment_id=cid,
+                post_ref=post_ref,
+                author_handle=c.plain("author_handle", r["author_handle"]),
+                created_at=c.timestamp("created_at", r["created_at"]),
+                edited_at=c.timestamp("edited_at", r["edited_at"]),
+                text_raw=r["comment_text"],
+                text_clean=text.text,
+                text_hash=clean.text_hash(text.text),
+                likes=c.integer("likes", r["likes"]),
+            )
+        )
+    return out
+
+
+def _deduplicate(table: str, key: str, rows: list[dict], issues: list[Issue]) -> list[dict]:
+    """Drop exact duplicates; for the same ID with different content keep the
+    most recently edited version (later in the file wins a tie)."""
+    kept: dict[str, dict] = {}
+    for row in rows:
+        rid = row[key]
+        if rid not in kept:
+            kept[rid] = row
+            continue
+        old = kept[rid]
+        comparable = lambda r: {k: v for k, v in r.items() if k != "text_raw"}  # noqa: E731
+        if comparable(row) == comparable(old):
+            issues.append(Issue(table, rid, None, "duplicate_row", None, "exact duplicate dropped"))
+            continue
+        old_edit, new_edit = old.get("edited_at"), row.get("edited_at")
+        newer = new_edit is not None and (old_edit is None or new_edit >= old_edit)
+        winner, loser = (row, old) if newer or (old_edit == new_edit) else (old, row)
+        kept[rid] = winner
+        issues.append(
+            Issue(
+                table, rid, None, "conflicting_duplicate",
+                loser.get("text_raw"),
+                f"same ID twice with different content: kept the version edited at "
+                f"{winner.get('edited_at')}, dropped the other",
+            )
+        )
+    return list(kept.values())
+
+
+_TABLES = {
+    # table: (row cleaner, primary key)
+    "products": (_clean_products, "product_id"),
+    "campaigns": (_clean_campaigns, "campaign_id"),
+    "posts": (_clean_posts, "post_id"),
+    "comments": (_clean_comments, "comment_id"),
+}
+
+
+def clean_delivery(raw: RawDelivery) -> CleanDelivery:
+    issues: list[Issue] = []
+    tables: dict[str, list[dict]] = {}
+    for table, (cleaner, key) in _TABLES.items():
+        if table not in raw.tables:
+            continue
+        rows = cleaner(raw.tables[table].to_dict("records"), issues)
+        tables[table] = _deduplicate(table, key, rows, issues)
+    # A row delivered twice logs the same fix twice: keep each issue once.
+    unique = list({(i.table_name, i.record_id, i.column_name, i.issue_type, i.raw_value): i for i in issues}.values())
+    return CleanDelivery(name=raw.name, tables=tables, issues=unique)

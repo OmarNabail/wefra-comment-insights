@@ -8,6 +8,9 @@
     "%m/%d/%Y %I:%M %p"
   ],
   "utc_timestamp_formats": ["%Y-%m-%dT%H:%M:%SZ"],
+  "_standard": "Formats that are normal for this export; any other recognised format is logged as a data issue.",
+  "standard_timestamp_formats": ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"],
+  "standard_date_formats": ["%Y-%m-%d"],
   "epoch_seconds_digits": 10,
   "date_formats": ["%Y-%m-%d", "%d.%m.%Y"],
 

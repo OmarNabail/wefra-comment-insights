@@ -31,24 +31,30 @@ def rules() -> dict:
 def parse_timestamp(raw: str) -> datetime | None:
     """Any of the export's timestamp formats -> timezone-aware UTC datetime.
     Empty -> None."""
+    return parse_timestamp_with_format(raw)[0]
+
+
+def parse_timestamp_with_format(raw: str) -> tuple[datetime | None, str | None]:
+    """Like parse_timestamp, but also says which format was recognised."""
     value = raw.strip()
     if not value:
-        return None
+        return None, None
     r = rules()
 
     if value.isdigit() and len(value) == r["epoch_seconds_digits"]:
-        return datetime.fromtimestamp(int(value), tz=timezone.utc)
+        return datetime.fromtimestamp(int(value), tz=timezone.utc), "epoch seconds"
 
     for fmt in r["utc_timestamp_formats"]:
         try:
-            return datetime.strptime(value, fmt).replace(tzinfo=timezone.utc)
+            return datetime.strptime(value, fmt).replace(tzinfo=timezone.utc), fmt
         except ValueError:
             pass
 
     local = ZoneInfo(r["local_timezone"])
     for fmt in r["local_timestamp_formats"]:
         try:
-            return datetime.strptime(value, fmt).replace(tzinfo=local).astimezone(timezone.utc)
+            parsed = datetime.strptime(value, fmt).replace(tzinfo=local)
+            return parsed.astimezone(timezone.utc), fmt
         except ValueError:
             pass
 
@@ -56,12 +62,16 @@ def parse_timestamp(raw: str) -> datetime | None:
 
 
 def parse_date(raw: str) -> date | None:
+    return parse_date_with_format(raw)[0]
+
+
+def parse_date_with_format(raw: str) -> tuple[date | None, str | None]:
     value = raw.strip()
     if not value:
-        return None
+        return None, None
     for fmt in rules()["date_formats"]:
         try:
-            return datetime.strptime(value, fmt).date()
+            return datetime.strptime(value, fmt).date(), fmt
         except ValueError:
             pass
     raise CleaningError(f"unknown date format: {raw!r}")
