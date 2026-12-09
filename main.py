@@ -12,6 +12,7 @@ from pipeline.config import PROVIDERS, ConfigError, load_settings
 try:  # these modules read config/*.json when imported
     from pipeline.clean_delivery import clean_delivery
     from pipeline.db import get_engine, init_db
+    from pipeline.enrich_fda import enrich_products
     from pipeline.ingest import DeliveryError, read_delivery
     from pipeline.issue_report import write_issues_csv
     from pipeline.load import load_delivery
@@ -86,7 +87,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {table:10} {issue_type:24} {n}")
     print(f"Issue log: {write_issues_csv(raw.name, result.issues, settings.output_dir)} "
           "(also in the data_issues table)")
-    # Still to come: openFDA enrichment, LLM classification, CSV export.
+
+    print("openFDA: most reported side effects per active ingredient")
+    for r in enrich_products(engine):
+        if r.status == "ok":
+            print(f"  {r.product_id} {r.ingredient}: {', '.join(t.lower() for t in r.terms[:5])}, ...")
+        elif r.status == "failed":
+            print(f"  {r.product_id} {r.ingredient}: openFDA not reachable, kept earlier results "
+                  f"({r.error})")
+        else:
+            print(f"  {r.product_id}: {'no reports found' if r.status == 'no_reports' else 'no ingredient'}")
+    # Still to come: LLM classification, CSV export.
     return 0
 
 

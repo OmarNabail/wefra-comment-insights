@@ -1,0 +1,33 @@
+{
+  "_what": "openFDA adverse event reports (FAERS): the side effects reported most often for each product's active ingredient. Free API, no key needed at this volume.",
+  "url": "https://api.fda.gov/drug/event.json",
+  "timeout_seconds": 20,
+
+  "_search": "Reports that mention the ingredient. openFDA cannot tie two conditions to the same drug in a report, so the counts mean 'reports mentioning the ingredient', not 'caused by it'.",
+  "ingredient_field": "patient.drug.activesubstance.activesubstancename",
+  "reaction_field": "patient.reaction.reactionmeddrapt.exact",
+
+  "_extra_filters": "Extra search conditions per normalised ingredient. Hydrocortisone also exists as tablets and injections; the product is a cream, so only reports with topical use (route code 061).",
+  "extra_filters": {
+    "hydrocortisone": ["patient.drug.drugadministrationroute:\"061\""]
+  },
+
+  "_counts": "Ask for more terms than we keep, because noise terms are removed before taking the top ones.",
+  "fetch_limit": 50,
+  "top_n": 10,
+
+  "_noise_terms": "Report terms that describe how a drug was used or that it did not work, not a reaction of the body. INFUSION RELATED REACTION comes from infusion drugs given together with diphenhydramine as pre-medication; none of the products is an infusion.",
+  "noise_terms": [
+    "OFF LABEL USE",
+    "DRUG INEFFECTIVE",
+    "PRODUCT USE ISSUE",
+    "PRODUCT USE IN UNAPPROVED INDICATION",
+    "INAPPROPRIATE SCHEDULE OF PRODUCT ADMINISTRATION",
+    "PRODUCT DOSE OMISSION ISSUE",
+    "INTENTIONAL PRODUCT MISUSE",
+    "DRUG INTERACTION",
+    "CONDITION AGGRAVATED",
+    "DISEASE PROGRESSION",
+    "INFUSION RELATED REACTION"
+  ]
+}
