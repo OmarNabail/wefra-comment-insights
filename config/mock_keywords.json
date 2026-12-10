@@ -1,0 +1,16 @@
+{
+  "_what": "Keywords for the mock provider: a stand-in for the real AI so the pipeline and tests run without an API key. It is deliberately simple and is NOT the safety net (that has its own symptom list, step 13). Words are matched lower-case anywhere in the text.",
+
+  "_topics": "Checked in this order; the first topic with a matching word wins. No match = 'other'.",
+  "topic_keywords": [
+    ["spam", ["bit.ly", "www.", "giveaway", "earn ", "check my profile", "follow me", "without prescription"]],
+    ["side_effect", ["headache", "kopfschmerz", "dizzy", "schwindel", "nausea", "übel", "rash", "ausschlag", "red spots", "burning", "brennt", "drowsy", "müde", "groggy", "nierenwerte", "dry mouth", "mundtrocken"]],
+    ["price_availability", ["€", "price", "preis", "expensive", "teuer", "pack", "packung", "pharmacy", "apotheke", "sale", "out of stock", "ausverkauft"]],
+    ["usage_question", ["?", "how many", "wie viele", "can i", "darf man", "chew", "kauen", "before or after"]],
+    ["effect", ["slept", "geschlafen", "sleeping", "helps", "hilft", "works", "wirkt", "stopped", "weg", "lifesaver", "rettet", "didn't help", "hilft nicht"]]
+  ],
+
+  "_sentiment": "Negative words win over positive ones; side effects count as negative; nothing matched = neutral.",
+  "negative_keywords": ["not ok", "didn't", "doesn't", "hilft nicht", "nicht", "schlecht", "terrible", "expensive", "teuer", "werbung", "ad...", "back", "zurück"],
+  "positive_keywords": ["thanks", "danke", "love", "liebe", "best", "beste", "lifesaver", "rettet", "worth it", "endlich", "finally", "like a baby", "wie ein baby", "schön", "good", "gut"]
+}
