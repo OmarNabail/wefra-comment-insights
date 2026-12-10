@@ -11,7 +11,8 @@ from pipeline.llm.mock_provider import MockProvider, mock_keywords
 
 SETTINGS = Settings(
     database_url="postgresql+psycopg://u:p@h/db", llm_provider="mock", llm_batch_size=100,
-    llm_rpm=5, output_dir=PROJECT_ROOT / "output", gemini_api_key=None, gemini_model=None,
+    llm_rpm=5, output_dir=PROJECT_ROOT / "output",
+    prompt_file=PROJECT_ROOT / "prompts/classify_comments.md", gemini_api_key=None, gemini_model=None,
 )
 
 

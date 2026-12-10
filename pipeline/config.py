@@ -54,6 +54,12 @@ def _get_int(name: str) -> int:
     return value
 
 
+def _project_path(name: str) -> Path:
+    """A path setting; relative paths are relative to the project folder."""
+    path = Path(_get(name))
+    return path if path.is_absolute() else PROJECT_ROOT / path
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str
@@ -61,6 +67,7 @@ class Settings:
     llm_batch_size: int
     llm_rpm: int
     output_dir: Path
+    prompt_file: Path
     gemini_api_key: str | None
     gemini_model: str | None
 
@@ -72,6 +79,7 @@ class Settings:
             f"database: {db}\n"
             f"llm: {self.llm_provider} (model: {self.gemini_model or '-'}, key: {key}, "
             f"batch: {self.llm_batch_size}, rpm: {self.llm_rpm})\n"
+            f"prompt: {self.prompt_file.name}\n"
             f"output: {self.output_dir}"
         )
 
@@ -90,9 +98,10 @@ def load_settings(provider_override: str | None = None) -> Settings:
         api_key = _get("GEMINI_API_KEY")
         model = _get("GEMINI_MODEL")
 
-    output_dir = Path(_get("OUTPUT_DIR"))
-    if not output_dir.is_absolute():
-        output_dir = PROJECT_ROOT / output_dir
+    output_dir = _project_path("OUTPUT_DIR")
+    prompt_file = _project_path("PROMPT_FILE")
+    if not prompt_file.is_file():
+        raise ConfigError(f"PROMPT_FILE points to {prompt_file}, which does not exist.")
 
     return Settings(
         database_url=_get("DATABASE_URL"),
@@ -100,6 +109,7 @@ def load_settings(provider_override: str | None = None) -> Settings:
         llm_batch_size=_get_int("LLM_BATCH_SIZE"),
         llm_rpm=_get_int("LLM_RPM"),
         output_dir=output_dir,
+        prompt_file=prompt_file,
         gemini_api_key=api_key,
         gemini_model=model,
     )

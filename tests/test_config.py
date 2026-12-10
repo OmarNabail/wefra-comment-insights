@@ -9,6 +9,7 @@ VALID = {
     "LLM_BATCH_SIZE": "100",
     "LLM_RPM": "5",
     "OUTPUT_DIR": "output",
+    "PROMPT_FILE": "prompts/classify_comments.md",
     "GEMINI_API_KEY": "",
     "GEMINI_MODEL": "",
 }
@@ -30,7 +31,7 @@ def test_valid_settings_load(env):
     assert s.output_dir.is_absolute()
 
 
-@pytest.mark.parametrize("name", ["DATABASE_URL", "LLM_PROVIDER", "LLM_BATCH_SIZE", "LLM_RPM", "OUTPUT_DIR"])
+@pytest.mark.parametrize("name", ["DATABASE_URL", "LLM_PROVIDER", "LLM_BATCH_SIZE", "LLM_RPM", "OUTPUT_DIR", "PROMPT_FILE"])
 def test_missing_setting_names_it(env, name):
     env.delenv(name)
     with pytest.raises(ConfigError, match=name):
@@ -71,3 +72,9 @@ def test_describe_hides_secrets(env):
     text = load_settings().describe()
     assert "super-secret-key" not in text
     assert "secret@" not in text
+
+
+def test_missing_prompt_file_is_reported(env):
+    env.setenv("PROMPT_FILE", "prompts/does_not_exist.md")
+    with pytest.raises(ConfigError, match="PROMPT_FILE"):
+        load_settings()
