@@ -25,7 +25,14 @@ from pydantic import BaseModel, ValidationError, create_model
 
 from pipeline.config import Settings
 from pipeline.labels import load_labels
-from pipeline.llm.base import CommentInput, LLMProvider, LLMResult, ProviderError, QuotaExhausted
+from pipeline.llm.base import (
+    CommentInput,
+    LLMProvider,
+    LLMResult,
+    ProviderError,
+    ProviderSetupError,
+    QuotaExhausted,
+)
 from pipeline.prompt import Prompt
 
 UNKNOWN_PRODUCT = "unknown"
@@ -109,8 +116,11 @@ class GeminiProvider(LLMProvider):
             except errors.APIError as err:
                 if err.code == 429 and _is_daily_quota(err):
                     raise QuotaExhausted(f"Gemini daily quota used up: {err.message}") from err
+                if err.code in (401, 403, 404):
+                    # Wrong key or unknown model: every request will fail the same way.
+                    raise ProviderSetupError(f"Gemini refused the request ({err.code} {err.status}): {err.message}") from err
                 if err.code != 429 and err.code < 500:
-                    # 400 bad request, 403 bad key, 404 unknown model: retrying won't help.
+                    # e.g. 400 bad request: retrying won't help, this batch fails.
                     raise ProviderError(f"Gemini refused the request ({err.code} {err.status}): {err.message}") from err
                 problem = f"{err.code} {err.status}"
                 delay = _retry_delay(err)

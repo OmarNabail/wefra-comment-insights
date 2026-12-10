@@ -33,6 +33,10 @@ class ProviderError(Exception):
     """The AI call failed or the answer could not be used. The batch is retried or fail-safed."""
 
 
+class ProviderSetupError(ProviderError):
+    """The AI refuses every request (wrong API key, unknown model): stop the run, don't fail-safe."""
+
+
 class QuotaExhausted(ProviderError):
     """The daily quota is used up: stop for today, unclassified comments wait for the next run."""
 

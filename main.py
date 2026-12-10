@@ -10,12 +10,16 @@ from sqlalchemy.exc import OperationalError
 from pipeline.config import PROVIDERS, ConfigError, load_settings
 
 try:  # these modules read config/*.json when imported
+    from pipeline.classify import classify_comments, flag_counts
     from pipeline.clean_delivery import clean_delivery
     from pipeline.db import get_engine, init_db
     from pipeline.enrich_fda import enrich_products
     from pipeline.ingest import DeliveryError, read_delivery
     from pipeline.issue_report import write_issues_csv
+    from pipeline.llm import get_provider
+    from pipeline.llm.base import ProviderSetupError
     from pipeline.load import load_delivery
+    from pipeline.prompt import load_prompt
 except ConfigError as err:
     print(f"Config error: {err}", file=sys.stderr)
     sys.exit(2)
@@ -41,6 +45,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Print each line at once, also when the output goes to a file or another program
+    # (otherwise Python holds it back and a long AI run shows no progress).
+    sys.stdout.reconfigure(line_buffering=True)
     args = parse_args(argv)
 
     try:
@@ -97,7 +104,29 @@ def main(argv: list[str] | None = None) -> int:
                   f"({r.error})")
         else:
             print(f"  {r.product_id}: {'no reports found' if r.status == 'no_reports' else 'no ingredient'}")
-    # Still to come: LLM classification, CSV export.
+
+    prompt = load_prompt(settings.prompt_file)
+    provider = get_provider(settings, prompt)
+    print(f"Classifying with {provider.name} ({provider.model}), prompt {prompt.version}"
+          + (", all comments again (--reclassify)" if args.reclassify else ""))
+    try:
+        c = classify_comments(engine, provider, prompt.version, settings.llm_batch_size,
+                              reclassify=args.reclassify, progress=print)
+    except ProviderSetupError as err:  # wrong API key or model name: nothing could be classified
+        print(f"AI setup error: {err}\nCheck GEMINI_API_KEY and GEMINI_MODEL in .env.", file=sys.stderr)
+        return 1
+    print(f"  {c.pending} comments needed a result: {c.empty} empty, {c.texts_sent} distinct texts "
+          f"sent in {c.ai_requests} AI requests")
+    for why in c.retries:
+        print(f"  retry: {why}")
+    if c.by_source:
+        print("  flagged in this run: " + ", ".join(f"{n} by {s}" for s, n in sorted(c.by_source.items())))
+    if c.stopped_for_quota:
+        print(f"  daily AI quota used up: {c.left_for_next_run} comments wait for the next run")
+    totals = flag_counts(engine)
+    print(f"Possible side effects in the database: {sum(totals.values())} "
+          f"({', '.join(f'{n} by {s}' for s, n in sorted(totals.items()))})")
+    # Still to come: CSV export.
     return 0
 
 

@@ -9,7 +9,7 @@ from google.genai import errors
 
 from pipeline.config import PROJECT_ROOT, Settings
 from pipeline.llm import get_provider
-from pipeline.llm.base import CommentInput, ProviderError, QuotaExhausted
+from pipeline.llm.base import CommentInput, ProviderError, ProviderSetupError, QuotaExhausted
 from pipeline.llm.gemini_provider import GeminiProvider
 from pipeline.prompt import load_prompt
 
@@ -144,7 +144,7 @@ def test_server_and_network_errors_are_retried_then_give_up():
 def test_bad_key_or_model_is_not_retried():
     bad_key = errors.ClientError(403, {"error": {"code": 403, "message": "API key not valid", "status": "PERMISSION_DENIED"}})
     p, _ = provider(bad_key)
-    with pytest.raises(ProviderError, match="API key not valid"):
+    with pytest.raises(ProviderSetupError, match="API key not valid"):
         p.classify_batch(COMMENTS)
     assert p.requests_sent == 1
 
