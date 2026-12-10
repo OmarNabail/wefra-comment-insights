@@ -66,6 +66,8 @@ class Settings:
     llm_provider: str
     llm_batch_size: int
     llm_rpm: int
+    llm_max_retries: int
+    llm_timeout_seconds: int
     output_dir: Path
     prompt_file: Path
     gemini_api_key: str | None
@@ -78,7 +80,8 @@ class Settings:
         return (
             f"database: {db}\n"
             f"llm: {self.llm_provider} (model: {self.gemini_model or '-'}, key: {key}, "
-            f"batch: {self.llm_batch_size}, rpm: {self.llm_rpm})\n"
+            f"batch: {self.llm_batch_size}, rpm: {self.llm_rpm}, retries: {self.llm_max_retries}, "
+            f"timeout: {self.llm_timeout_seconds}s)\n"
             f"prompt: {self.prompt_file.name}\n"
             f"output: {self.output_dir}"
         )
@@ -108,6 +111,8 @@ def load_settings(provider_override: str | None = None) -> Settings:
         llm_provider=provider,
         llm_batch_size=_get_int("LLM_BATCH_SIZE"),
         llm_rpm=_get_int("LLM_RPM"),
+        llm_max_retries=_get_int("LLM_MAX_RETRIES"),
+        llm_timeout_seconds=_get_int("LLM_TIMEOUT_SECONDS"),
         output_dir=output_dir,
         prompt_file=prompt_file,
         gemini_api_key=api_key,

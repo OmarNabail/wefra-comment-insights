@@ -8,6 +8,8 @@ VALID = {
     "LLM_PROVIDER": "mock",
     "LLM_BATCH_SIZE": "100",
     "LLM_RPM": "5",
+    "LLM_MAX_RETRIES": "3",
+    "LLM_TIMEOUT_SECONDS": "120",
     "OUTPUT_DIR": "output",
     "PROMPT_FILE": "prompts/classify_comments.md",
     "GEMINI_API_KEY": "",
@@ -31,7 +33,7 @@ def test_valid_settings_load(env):
     assert s.output_dir.is_absolute()
 
 
-@pytest.mark.parametrize("name", ["DATABASE_URL", "LLM_PROVIDER", "LLM_BATCH_SIZE", "LLM_RPM", "OUTPUT_DIR", "PROMPT_FILE"])
+@pytest.mark.parametrize("name", ["DATABASE_URL", "LLM_PROVIDER", "LLM_BATCH_SIZE", "LLM_RPM", "LLM_MAX_RETRIES", "LLM_TIMEOUT_SECONDS", "OUTPUT_DIR", "PROMPT_FILE"])
 def test_missing_setting_names_it(env, name):
     env.delenv(name)
     with pytest.raises(ConfigError, match=name):

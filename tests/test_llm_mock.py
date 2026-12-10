@@ -1,5 +1,3 @@
-from dataclasses import replace
-
 import pandas as pd
 import pytest
 
@@ -8,10 +6,11 @@ from pipeline.labels import load_labels
 from pipeline.llm import get_provider
 from pipeline.llm.base import CommentInput, LLMProvider
 from pipeline.llm.mock_provider import MockProvider, mock_keywords
+from pipeline.prompt import load_prompt
 
 SETTINGS = Settings(
     database_url="postgresql+psycopg://u:p@h/db", llm_provider="mock", llm_batch_size=100,
-    llm_rpm=5, output_dir=PROJECT_ROOT / "output",
+    llm_rpm=5, llm_max_retries=3, llm_timeout_seconds=120, output_dir=PROJECT_ROOT / "output",
     prompt_file=PROJECT_ROOT / "prompts/classify_comments.md", gemini_api_key=None, gemini_model=None,
 )
 
@@ -59,14 +58,9 @@ def test_every_real_comment_gets_valid_labels():
 
 
 def test_get_provider_returns_mock():
-    provider = get_provider(SETTINGS)
+    provider = get_provider(SETTINGS, load_prompt(SETTINGS.prompt_file))
     assert isinstance(provider, LLMProvider)
     assert (provider.name, provider.model) == ("mock", "mock-keywords")
-
-
-def test_gemini_not_available_yet():
-    with pytest.raises(ConfigError, match="step 12"):
-        get_provider(replace(SETTINGS, llm_provider="gemini"))
 
 
 def test_unknown_topic_in_keywords_is_rejected(monkeypatch):
