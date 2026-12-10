@@ -1,0 +1,31 @@
+{
+  "_what": "The keyword safety net: if the AI did NOT flag a comment but one of these words appears, the comment is flagged anyway (flag_source = safety_net). It exists to catch AI misses; false alarms are accepted (the brief: a false alarm is fine, a missed side effect is not).",
+  "_symptoms": "English term -> word beginnings in German and English. A word beginning matches at the start of a word ('schwindel' matches 'schwindelig'), compared lower-case. Multi-word entries match as written. The English term is stored as side_effect_terms, so it can be compared with openFDA.",
+  "symptoms": {
+    "dizziness": ["dizz", "schwindel", "lightheaded", "light-headed", "benommen"],
+    "nausea": ["nause", "übel", "uebel", "brechreiz", "felt sick", "feel sick", "feeling sick", "queasy", "sick"],
+    "vomiting": ["vomit", "threw up", "throw up", "erbroch", "erbrech", "kotz", "übergeben"],
+    "headache": ["headache", "kopfschmerz", "kopfweh", "migräne", "migraine"],
+    "drowsiness": ["drowsy", "groggy", "foggy", "hangover", "hungover", "benebelt", "verkatert", "matschig", "schläfrig", "tagsüber müde", "den ganzen tag müde"],
+    "confusion": ["confus", "verwirrt", "durcheinander", "desorientiert", "disoriented"],
+    "dry mouth": ["dry mouth", "mouth was dry", "mouth is dry", "trockener mund", "trockenen mund", "mundtrocken", "dry throat", "trockenen hals", "trockener hals", "desert", "wüste"],
+    "palpitations": ["palpitation", "racing heart", "heart racing", "heart was racing", "herzrasen", "herzklopfen", "herzstolpern"],
+    "constipation": ["constipat", "verstopf", "auf dem klo", "aufs klo", "can't go to the toilet", "cant go to the toilet"],
+    "diarrhoea": ["diarr", "durchfall"],
+    "stomach pain": ["stomach ache", "stomachache", "stomach pain", "cramps", "bauchschmerz", "bauchweh", "magenschmerz", "krämpfe", "bloat", "blähung", "bauchkrampf", "bauchkrämpf", "magenkrampf", "magenkrämpf", "stomach cramp", "gassy"],
+    "rash": ["rash", "ausschlag", "hives", "quaddel", "red spots", "rote punkte", "rote flecken", "pusteln", "pickel", "bläschen", "blister", "pünktchen", "fleck"],
+    "skin irritation": ["burned", "burnt", "burns", "stings", "stung", "brennt", "brannte", "irritat", "gerötet", "rötung", "redness", "swollen", "swelling", "geschwollen", "schwellung", "peeling", "schuppt", "dünne haut", "thin skin", "gebrannt", "burning sensation", "dünner", "thinner"],
+    "allergic reaction": ["allerg", "anaphyla"],
+    "breathing problems": ["short of breath", "can't breathe", "cant breathe", "atemnot", "keine luft"],
+    "abnormal lab values": ["nierenwert", "leberwert", "kidney value", "kidney function", "liver value", "blutwert", "blood test"],
+    "restlessness": ["restless", "unruhig", "jittery", "zittrig", "anxious", "nervös", "albtr", "alptr", "nightmare"],
+    "urinary problems": ["can't pee", "cant pee", "harnverhalt", "wasserlassen", "peeing less", "pee less", "weniger pinkeln", "kaum pinkeln"],
+    "blurred vision": ["blurr", "verschwommen", "sehstörung"],
+    "fainting": ["faint", "ohnmächtig", "bewusstlos", "umgekippt", "passed out"],
+    "taste disturbance": ["metallic taste", "metal taste", "metallgeschmack", "metallischen geschmack", "metallischer geschmack"],
+    "unspecified reaction": ["side effect", "nebenwirkung", "reaction", "reaktion", "vertrag ich nicht", "nicht vertragen", "doctor", "arzt", "ärztin", "notaufnahme", "hospital", "krankenhaus", "er visit"]
+  },
+  "_negations": "A match directly preceded (within negation_window words) by one of these is ignored: 'keine Nebenwirkungen', 'no side effects', 'ohne Kopfschmerzen'. Kept short on purpose: 'not' is NOT a negation here, because 'not sure, but dizzy' must still be caught.",
+  "negations": ["no", "keine", "kein", "keinen", "keinerlei", "ohne", "without", "never", "nie", "zero", "null"],
+  "negation_window": 2
+}
