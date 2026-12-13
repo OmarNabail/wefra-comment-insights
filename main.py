@@ -25,6 +25,12 @@ except ConfigError as err:
     print(f"Config error: {err}", file=sys.stderr)
     sys.exit(2)
 
+# Exit codes, also used by watch.py
+EXIT_OK = 0
+EXIT_FAILED = 1  # temporary or setup problem: try again later
+EXIT_BAD_INPUT = 2  # wrong configuration or a folder that can't be read
+EXIT_INCOMPLETE = 3  # loaded, but some comments still need an AI result: run again
+
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
@@ -55,13 +61,13 @@ def main(argv: list[str] | None = None) -> int:
         settings = load_settings(provider_override=args.provider)
     except ConfigError as err:
         print(f"Config error: {err}", file=sys.stderr)
-        return 2
+        return EXIT_BAD_INPUT
 
     try:
         raw = read_delivery(args.delivery)
     except DeliveryError as err:
         print(f"Delivery error: {err}", file=sys.stderr)
-        return 2
+        return EXIT_BAD_INPUT
 
     print(f"Delivery: {raw.name}")
     print(settings.describe())
@@ -84,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
             f"{err.orig}",
             file=sys.stderr,
         )
-        return 1
+        return EXIT_FAILED
 
     print(f"Loaded into the database{' (re-run of this delivery)' if result.rerun else ''}:")
     print(f"  comments: {result.new} new, {result.changed} changed, {result.unchanged} unchanged, "
@@ -115,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
                               reclassify=args.reclassify, progress=print)
     except ProviderSetupError as err:  # wrong API key or model name: nothing could be classified
         print(f"AI setup error: {err}\nCheck GEMINI_API_KEY and GEMINI_MODEL in .env.", file=sys.stderr)
-        return 1
+        return EXIT_FAILED
     print(f"  {c.pending} comments needed a result: {c.empty} empty, {c.texts_sent} distinct texts "
           f"sent in {c.ai_requests} AI requests")
     for why in c.retries:
@@ -131,7 +137,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Exported {export.rows} classified comments to {export.path}")
     if export.waiting:
         print(f"  {export.waiting} comments have no result yet; run the same command again to continue")
-    return 0
+    if totals["failsafe"]:
+        print(f"  {totals['failsafe']} comments could not be classified and are flagged for review; "
+              "run the same command again to retry them")
+    return EXIT_INCOMPLETE if export.waiting or totals["failsafe"] else EXIT_OK
 
 
 if __name__ == "__main__":

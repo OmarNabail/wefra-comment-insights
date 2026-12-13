@@ -118,3 +118,20 @@ def load_settings(provider_override: str | None = None) -> Settings:
         gemini_api_key=api_key,
         gemini_model=model,
     )
+
+
+@dataclass(frozen=True)
+class WatchSettings:
+    """Only needed by watch.py."""
+
+    folder: Path
+    interval_seconds: int
+    retry_minutes: int
+
+
+def load_watch_settings() -> WatchSettings:
+    load_dotenv(PROJECT_ROOT / ".env")
+    folder = _project_path("WATCH_DIR")
+    if not folder.is_dir():
+        raise ConfigError(f"WATCH_DIR points to {folder}, which is not a folder.")
+    return WatchSettings(folder, _get_int("WATCH_INTERVAL_SECONDS"), _get_int("WATCH_RETRY_MINUTES"))
