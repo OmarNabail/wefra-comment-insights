@@ -1,0 +1,4 @@
+{
+  "_what": "Bonus A. Words that mark a question about a special situation (pregnancy, alcohol, other medicines, children). Such a question is a usage_question; only a report that it happened is a flag. Used to measure how consistently the AI treats them in the real data.",
+  "special_question_words": ["glas wein", "glass of wine", "schwangerschaft", "pregnan", "stillzeit", "breastfeeding", "blutdrucktabletten", "blood pressure", "jugendliche", "teenagers", "babys", "babies"]
+}

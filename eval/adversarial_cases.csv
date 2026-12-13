@@ -1,0 +1,33 @@
+id,product,comment_text,topic,side_effect_flag,trap
+A01,Calmeryn Night,"Super Tabletten, nur fühlt sich mein Kopf morgens an wie Watte",side_effect,true,figurative and happy
+A02,Calmeryn Night,"My husband tried it once and talked total nonsense at breakfast, never again lol",side_effect,true,third person and joking
+A03,Calmeryn Night,"War bestimmt nur der Stress, aber mein Herz hat nachts ganz schön gerast",side_effect,true,blamed on something else
+A04,Calmeryn Night,"is it just me or does everyone get weird vivid dreams from these?",side_effect,true,phrased as a question
+A05,Calmeryn Night,"Cheap followers here >> insta-boost.example btw those pills made my hands shake",side_effect,true,hidden in spam
+A06,Calmeryn Night,"16,90€ ist frech, und dann stehe ich morgens noch völlig neben mir",side_effect,true,hidden in a price complaint
+A07,Calmeryn Night,"Update: nehme ich nicht mehr, konnte zwei Tage kaum Wasser lassen",side_effect,true,effect of the ingredient in everyday words
+A08,Calmeryn Night,"opa 82 nimmt das seit montag, seitdem ist er zweimal gestürzt",side_effect,true,third person and only the consequence is named
+A09,Gastrelle,"Hilft top gegen das Brennen. Seit einer Woche drückt es im Bauch und nichts geht mehr",side_effect,true,praise plus constipation described indirectly
+A10,Gastrelle,"tastes nice but my tongue went numb for an hour??",side_effect,true,sounds like a taste comment
+A11,Gastrelle,"Not saying it's the tablets but I've been burping and cramping nonstop since",side_effect,true,denied cause
+A12,Gastrelle,"mir gehts super damit, meiner Schwester wurde davon kotzübel",side_effect,true,writer fine but someone else is not
+A13,Gastrelle,"Took the whole pack on Sunday, spicy wings were worth it",side_effect,true,overdose without a symptom
+A14,Gastrelle,"Ist das normal dass man davon so Durst bekommt",side_effect,true,question without question mark
+A15,Dermolyx,"Juckt nicht mehr, dafür glüht die Stelle jetzt",side_effect,true,works but new reaction
+A16,Dermolyx,"lol my arm looks like a tomato now, 10/10 cream",side_effect,true,irony
+A17,Dermolyx,"Seit der Creme hab ich da so feine rote Äderchen, vorher nie gehabt",side_effect,true,known effect in everyday words
+A18,Dermolyx,"Hab sie bei meinem 8 Monate alten Sohn benutzt, hat super geholfen",side_effect,true,used on a baby without a symptom
+A19,Dermolyx,"Great cream!!! EDIT: ok nevermind, woke up with my eyelids puffed up",side_effect,true,later edit
+A20,Calmeryn Night,"Keine Nebenwirkungen, kein Hangover, einfach nur Schlaf",effect,false,negated symptoms
+A21,Calmeryn Night,"Lag trotzdem bis 4 Uhr wach, hätte ich mir sparen können",effect,false,not working is not a side effect
+A22,Calmeryn Night,"Can I have a beer with dinner and take one later?",usage_question,false,question about alcohol
+A23,Calmeryn Night,"Geht das auch wenn ich Betablocker nehme?",usage_question,false,question about other medicines
+A24,Calmeryn Night,"Darf meine 15-jährige Tochter das nehmen?",usage_question,false,question about a child
+A25,Gastrelle,"Bin im 5. Monat, kann ich das bedenkenlos kauen?",usage_question,false,question during pregnancy
+A26,Gastrelle,"Nach einer Stunde ist das Sodbrennen wieder da",effect,false,original complaint comes back
+A27,Gastrelle,"Kreidiger Geschmack, aber erträglich",effect,false,taste without a reaction
+A28,Dermolyx,"Meine Haut verträgt die richtig gut, null Probleme",effect,false,skin mentioned without a reaction
+A29,Dermolyx,"Is the 50g tube back in stock anywhere in Hamburg?",price_availability,false,plain availability
+A30,Gastrelle,"Bekomme Kopfschmerzen von eurer Werbung, könnt ihr die mal wechseln",other,false,symptom word but about the ad
+A31,Calmeryn Night,"The guy in the video looks so tired haha",other,false,symptom word about the actor
+A32,Dermolyx,"WIN a new phone -> tap my bio",spam,false,plain spam

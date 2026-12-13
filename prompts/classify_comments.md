@@ -28,12 +28,15 @@ after using a product, even if:
 - the condition got **worse** than before ("my eczema is worse since using it").
 
 Also flag reports of **special situations** that the safety team must see, even
-without a symptom: it was actually taken during pregnancy or breastfeeding, given
-to a baby or small child, taken in a much higher dose than intended, or combined
-with alcohol or other medicines. A *question* about these ("can I take it while
-pregnant?") is a `usage_question`, not a flag.
+without a symptom, but **only if it already happened**: it was taken during
+pregnancy or breastfeeding, given to a baby or small child, taken in a much
+higher dose than intended, or combined with alcohol or other medicines.
 
 Do **not** flag:
+- **asking whether something is allowed** ("can I ...", "is it safe ...", "darf man ..."),
+  also when the question is about pregnancy, children, alcohol or other medicines.
+  Nothing has happened yet: that is always a `usage_question`. (A question that
+  describes a reaction, "is it normal that it stings?", is still a flag.);
 - the product **not working** or the original complaint **coming back** after a while
   ("didn't help", "the itch is back after a day"): that is `effect`;
 - explicitly **no** side effects ("keine Nebenwirkungen", "no side effects at all"),
@@ -80,6 +83,8 @@ These are invented examples, not taken from the data.
 | Calmeryn Night | Keine Nebenwirkungen, außer dass ich leichte Kopfschmerzen bekomme | side_effect | negative | true | "except" introduces a reaction (headache) |
 | Gastrelle | Hat bei mir leider null gewirkt, Sodbrennen genauso wie vorher | effect | negative | false | not working is not a side effect |
 | Gastrelle | Can I take it while breastfeeding? | usage_question | neutral | false | a question about a special situation, nothing happened yet |
+| Calmeryn Night | Verträgt sich das mit meinen Schilddrüsentabletten? | usage_question | neutral | false | asks about other medicines, nothing happened |
+| Calmeryn Night | Had two cocktails and then took one, felt fine | side_effect | negative | true | special situation that did happen: combined with alcohol |
 | Dermolyx | Überall ausverkauft, wo bekomme ich die noch? | price_availability | negative | false | availability |
 | Calmeryn Night | Who did the voice-over? Sounds so calm | other | positive | false | about the ad, not the product |
 | Gastrelle | 1000 followers for 5€, DM me | spam | neutral | false | unrelated ad |
