@@ -1,0 +1,8 @@
+# Secrets are passed at run time (docker-compose.yml) and never end up in the image.
+.env
+.git
+.venv
+venv
+output
+**/__pycache__
+.pytest_cache

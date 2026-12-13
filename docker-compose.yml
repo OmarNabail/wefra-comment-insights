@@ -1,3 +1,20 @@
+# docker compose up --build   ->   report on http://localhost:8501
+#
+# Works in a fresh clone without any setup: .env.example has every setting and uses the
+# keyword mock instead of a real AI. Create .env (with a Gemini key) to override it.
+
+x-app: &app
+  build: .
+  env_file:
+    - .env.example
+    - path: .env
+      required: false
+  environment:
+    DATABASE_URL: postgresql+psycopg://wefra:wefra@db:5432/wefra   # 'db' is the service below
+  depends_on:
+    db:
+      condition: service_healthy
+
 services:
   db:
     image: postgres:16
@@ -14,6 +31,26 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # Processes every delivery_* folder in ./data, then keeps watching for new ones.
+  pipeline:
+    <<: *app
+    command: python watch.py
+    volumes:
+      - ./data:/app/data:ro
+      - ./output:/app/output
+    restart: unless-stopped
+
+  report:
+    <<: *app
+    command: streamlit run app/report.py --server.address=0.0.0.0 --server.port=8501 --server.headless=true
+    ports:
+      - "8501:8501"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
 volumes:
   pgdata:
