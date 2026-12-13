@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: wefra
+          POSTGRES_PASSWORD: wefra
+          POSTGRES_DB: wefra
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U wefra" --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: cp .env.example .env
+      - run: python -m pytest -q
+
+  # The whole stack as a reviewer would start it: no key, keyword mock instead of the AI.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start everything
+        run: |
+          rm -f output/classified_comments.csv
+          docker compose up -d --build --wait --wait-timeout 180
+      - name: Wait until both deliveries are processed
+        run: |
+          for i in $(seq 60); do
+            if docker compose logs pipeline | grep -q "delivery_2: done"; then break; fi
+            sleep 5
+          done
+          docker compose logs pipeline
+          test "$(wc -l < output/classified_comments.csv)" -eq 3465
+      - name: Report answers
+        run: curl --fail --silent http://localhost:8501/_stcore/health
