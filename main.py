@@ -14,6 +14,7 @@ try:  # these modules read config/*.json when imported
     from pipeline.clean_delivery import clean_delivery
     from pipeline.db import get_engine, init_db
     from pipeline.enrich_fda import enrich_products
+    from pipeline.export import export_classified
     from pipeline.ingest import DeliveryError, read_delivery
     from pipeline.issue_report import write_issues_csv
     from pipeline.llm import get_provider
@@ -126,7 +127,10 @@ def main(argv: list[str] | None = None) -> int:
     totals = flag_counts(engine)
     print(f"Possible side effects in the database: {sum(totals.values())} "
           f"({', '.join(f'{n} by {s}' for s, n in sorted(totals.items()))})")
-    # Still to come: CSV export.
+    export = export_classified(engine, settings.output_dir)
+    print(f"Exported {export.rows} classified comments to {export.path}")
+    if export.waiting:
+        print(f"  {export.waiting} comments have no result yet; run the same command again to continue")
     return 0
 
 
