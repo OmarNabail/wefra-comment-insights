@@ -26,6 +26,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     create_engine,
+    false,
     func,
 )
 
@@ -122,6 +123,9 @@ comment_revisions = Table(
     Column("edited_at", DateTime(timezone=True)),
     Column("delivery_id", Integer, ForeignKey("deliveries.delivery_id"), nullable=False),
     Column("replaced_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    # The verdict on THIS text. classifications only holds the current text's verdict,
+    # so without this a later result would erase that the old text was flagged.
+    Column("was_flagged", Boolean, nullable=False, server_default=false()),
     # Each version of a comment is stored once, so re-running a delivery adds nothing.
     UniqueConstraint("comment_id", "text_hash", name="uq_revision_version"),
 )

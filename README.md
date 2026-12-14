@@ -136,6 +136,7 @@ erDiagram
         int revision_id PK
         string comment_id FK
         text text_clean
+        bool was_flagged
         int delivery_id FK
     }
     fda_reactions {

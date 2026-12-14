@@ -19,7 +19,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from sqlalchemy import Engine, func, or_, select
+from sqlalchemy import Engine, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from pipeline import db
@@ -70,14 +70,26 @@ def _quote(text: str) -> str:
     return text if len(text) <= QUOTE_LENGTH else text[:QUOTE_LENGTH] + "…"
 
 
+def _remember_verdicts(conn) -> None:
+    """Copy each verdict to the matching old text in the history, before it is overwritten.
+
+    Only verdicts on the text itself count: 'rule' is inherited from an even older
+    text, and 'failsafe' means there was no verdict.
+    """
+    rv, cl = db.comment_revisions, db.classifications
+    conn.execute(
+        update(rv).values(was_flagged=cl.c.side_effect_flag)
+        .where(rv.c.comment_id == cl.c.comment_id, rv.c.text_hash == cl.c.text_hash,
+               cl.c.flag_source.in_(("llm", "safety_net")), rv.c.was_flagged != cl.c.side_effect_flag)
+    )
+
+
 def _load_pending(conn, reclassify: bool) -> list[_Pending]:
     c, cl, po, ca, pr = db.comments, db.classifications, db.posts, db.campaigns, db.products
     query = (
         select(
             c.c.comment_id, c.c.text_clean, c.c.text_hash,
             pr.c.name.label("product_name"), pr.c.category, pr.c.form, pr.c.active_ingredient_raw,
-            cl.c.text_hash.label("old_hash"), cl.c.side_effect_flag.label("old_flag"),
-            cl.c.flag_source.label("old_source"),
         )
         .select_from(
             c.outerjoin(po, c.c.post_id == po.c.post_id)
@@ -101,7 +113,7 @@ def _load_pending(conn, reclassify: bool) -> list[_Pending]:
     rv = db.comment_revisions
     revisions = defaultdict(list)
     for r in conn.execute(
-        select(rv.c.comment_id, rv.c.text_clean, rv.c.text_hash, rv.c.edited_at)
+        select(rv.c.comment_id, rv.c.text_clean, rv.c.text_hash, rv.c.edited_at, rv.c.was_flagged)
         .where(rv.c.comment_id.in_([r.comment_id for r in rows]))
         .order_by(rv.c.revision_id)
     ):
@@ -111,13 +123,10 @@ def _load_pending(conn, reclassify: bool) -> list[_Pending]:
     for r in rows:
         p = _Pending(r.comment_id, r.text_clean, r.text_hash, _product_label(r))
         earlier = [v for v in revisions[r.comment_id] if v.text_hash != r.text_hash and v.text_clean]
-        if r.old_flag and r.old_source != "failsafe" and r.old_hash != r.text_hash:
-            flagged = next((v for v in earlier if v.text_hash == r.old_hash), None)
-            p.earlier = (
-                f"an earlier version was flagged: '{_quote(flagged.text_clean)}'"
-                + (f" (edited {flagged.edited_at:%Y-%m-%d})" if flagged.edited_at else "")
-                if flagged else "an earlier version of this comment was flagged"
-            )
+        flagged = next((v for v in earlier if v.was_flagged), None)
+        if flagged:
+            p.earlier = f"an earlier version was flagged: '{_quote(flagged.text_clean)}'" + (
+                f" (edited {flagged.edited_at:%Y-%m-%d})" if flagged.edited_at else "")
         else:
             with_symptom = next((v for v in earlier if keyword_hits(v.text_clean)), None)
             if with_symptom:
@@ -188,7 +197,8 @@ def classify_comments(
 ) -> ClassifyResult:
     result = ClassifyResult()
     say = progress or (lambda msg: None)
-    with engine.connect() as conn:
+    with engine.begin() as conn:
+        _remember_verdicts(conn)
         pending = _load_pending(conn, reclassify)
     result.pending = len(pending)
 

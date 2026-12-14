@@ -178,6 +178,52 @@ def test_once_flagged_stays_flagged_and_quotes_the_old_text(engine, setup):
     assert row.text_hash == h("works fine")
 
 
+OLD = "these tablets gave me a weird feeling"  # no word of the symptom list: only the AI flags it
+
+
+def flagged_then_edited(engine, setup):
+    add, edit = setup
+    add("CM000001", OLD)
+    run(engine, FakeAI(topic="side_effect"))
+    edit("CM000001", "works fine", OLD)
+
+
+def assert_still_flagged(engine):
+    row = stored(engine)["CM000001"]
+    assert (row.topic, row.side_effect_flag, row.flag_source) == ("side_effect", True, "rule")
+    assert f"'{OLD}'" in row.reason
+
+
+def test_flag_survives_an_ai_failure_right_after_the_edit(engine, setup):
+    flagged_then_edited(engine, setup)
+    run(engine, FakeAI(fail_on={1: ProviderError("broken")}))
+    assert stored(engine)["CM000001"].flag_source == "failsafe"
+    run(engine, FakeAI(topic="effect"))
+    assert_still_flagged(engine)
+
+
+def test_flag_survives_reclassify_after_the_edit(engine, setup):
+    flagged_then_edited(engine, setup)
+    for _ in range(3):
+        run(engine, FakeAI(topic="effect"), reclassify=True)
+        assert_still_flagged(engine)
+
+
+def test_flag_survives_when_the_ai_also_flagged_the_new_text_for_a_while(engine, setup):
+    flagged_then_edited(engine, setup)
+    run(engine, FakeAI(topic="side_effect"))
+    run(engine, FakeAI(topic="effect"), reclassify=True)
+    assert_still_flagged(engine)
+
+
+def test_flag_survives_a_second_edit(engine, setup):
+    flagged_then_edited(engine, setup)
+    run(engine, FakeAI(topic="effect"))
+    setup[1]("CM000001", "still fine", "works fine")
+    run(engine, FakeAI(topic="effect"))
+    assert_still_flagged(engine)
+
+
 def test_earlier_version_with_symptom_word_keeps_the_flag(engine, setup):
     """An old version that was never classified (e.g. superseded in the same delivery)."""
     add, edit = setup
